@@ -98,7 +98,7 @@ parameters. See [the REST reference](../REST_API.md) for response formats and er
 
 This configuration example sets `zonder_load`, the requested load on the combined input, to
 `1000` Ohm. The available settings are `50`, `100`, `200`, and `1000` Ohm.
-This setting is available from Linux firmware 1.22.
+This setting is available from Linux firmware 1.23.
 Readback shows the requested setting, not physical feedback. Switching may
 produce a relay click. `100` Ohm is for testing only, not production, and should
 be applied only by operators who understand its consequences.

@@ -762,7 +762,7 @@ relay click.
 **Parameters:**
 `<value> = {50 | 100 | 200 | 1000}`. The default is `1000`.
 
-**Firmware availability:** From Linux firmware 1.22.
+**Firmware availability:** From Linux firmware 1.23.
 
 **Warning:** `100` Ohm is for testing only and is not for production use. Apply
 this setting only if you understand its consequences.

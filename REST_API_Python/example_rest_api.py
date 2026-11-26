@@ -740,7 +740,7 @@ def main():
     print("Example 6: Configuring Combined Input Load and Pulser Settings")
     print("The combined input load sets input termination; pulser settings configure excitation.")
 
-    # Firmware availability: Linux firmware 1.22 and later.
+    # Firmware availability: Linux firmware 1.23 and later.
     # Select the default 1000 Ohm load on the combined input.
     # Switching may produce a relay click.
     print("\nSetting ZONDER load to 1000 Ohm...")
