@@ -208,7 +208,12 @@ The API provides access to the following parameter categories:
 - `high_pass_filter` — High-pass filter setting
 - `split_preamp` — Split preamplifier gain (+20 dB), ON/OFF
 - `combined_preamp` — Combined preamplifier gain (+20 dB), ON/OFF
-- `impedance` — Input impedance setting, HIGH/200/1000
+- `impedance` — Split input impedance setting, HIGH/200/1000
+- `zonder_load` — Requested load setting for the combined input in Ohms: 50, 100, 200, or 1000 (default 1000). Readback reports the requested setting, not physical feedback. Switching may produce a relay click.
+
+**Firmware availability:** `zonder_load` is available from Linux firmware 1.23.
+
+**Warning:** `zonder_load` value `100` Ohm is for testing only and is not for production use. Apply it only if you understand its consequences.
 
 - `clean_memory` — Clear device memory (write-only)
 - `start_auto_ascan` — Start automatic A-scan acquisition (write-only)

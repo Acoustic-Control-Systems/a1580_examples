@@ -82,10 +82,17 @@ def set_parameters(inst:Resource, data_length):
     trig_int: str = inst.query('TRIG:INT?')
     logger.info(f"Trigger interval: {trig_int} s")
     
-    #impedance
+    # Set the impedance of the split input.
     inst.write('TRAN:IMP 200')
     impedance: str = inst.query('TRAN:IMP?')
     logger.info(f"Impedance: {impedance}")
+
+    # Firmware availability: Linux firmware 1.23 and later.
+    # Set the requested load on the combined input to its default 1000 Ohm value.
+    # Switching may produce a relay click.
+    inst.write('TRAN:LOAD 1000')
+    zonder_load: str = inst.query('TRAN:LOAD?')
+    logger.info(f"ZONDER load setting: {zonder_load} Ohm")
 
     #master mode
     inst.write('MODE MASTer')

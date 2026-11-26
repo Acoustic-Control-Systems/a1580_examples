@@ -735,10 +735,19 @@ def main():
     
     
     # =========================================================================
-    # Example 6: Configuring Pulser Settings
+    # Example 6: Configuring Combined Input Load and Pulser Settings
     # =========================================================================
-    print("Example 6: Configuring Pulser Settings")
-    print("Pulser settings control the transmitted ultrasonic pulse.")
+    print("Example 6: Configuring Combined Input Load and Pulser Settings")
+    print("The combined input load sets input termination; pulser settings configure excitation.")
+
+    # Firmware availability: Linux firmware 1.23 and later.
+    # Select the default 1000 Ohm load on the combined input.
+    # Switching may produce a relay click.
+    print("\nSetting ZONDER load to 1000 Ohm...")
+    success = set_parameter("zonder_load", 1000)
+    if success:
+        print(f"ZONDER load setting: {get_parameter('zonder_load')} Ohm")
+    time.sleep(0.5)
     
     # Set pulse frequency to 5000 kHz (5 MHz)
     print("\nSetting pulse frequency to 5000 kHz (5 MHz)...")
