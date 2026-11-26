@@ -87,6 +87,7 @@ def set_parameters(inst:Resource, data_length):
     impedance: str = inst.query('TRAN:IMP?')
     logger.info(f"Impedance: {impedance}")
 
+    # Firmware availability: Linux firmware 1.22 and later.
     # Set the requested load on the combined input to its default 1000 Ohm value.
     # Switching may produce a relay click.
     inst.write('TRAN:LOAD 1000')

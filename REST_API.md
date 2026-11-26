@@ -211,6 +211,8 @@ The API provides access to the following parameter categories:
 - `impedance` — Split input impedance setting, HIGH/200/1000
 - `zonder_load` — Requested load setting for the combined input in Ohms: 50, 100, 200, or 1000 (default 1000). Readback reports the requested setting, not physical feedback. Switching may produce a relay click.
 
+**Firmware availability:** `zonder_load` is available from Linux firmware 1.22.
+
 **Warning:** `zonder_load` value `100` Ohm is for testing only and is not for production use. Apply it only if you understand its consequences.
 
 - `clean_memory` — Clear device memory (write-only)
