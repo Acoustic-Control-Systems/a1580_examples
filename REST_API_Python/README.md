@@ -96,6 +96,12 @@ Scalar parameters return their values. `hardware_info` returns a dictionary with
 Failed requests return `None`. Use `set_parameter(name, value)` to change writable
 parameters. See [the REST reference](../REST_API.md) for response formats and errors.
 
+This configuration example sets `zonder_load`, the requested load on the combined input, to
+`1000` Ohm. The available settings are `50`, `100`, `200`, and `1000` Ohm.
+Readback shows the requested setting, not physical feedback. Switching may
+produce a relay click. `100` Ohm is for testing only, not production, and should
+be applied only by operators who understand its consequences.
+
 ### WebSocket
 - **Real-time streaming**: Continuous A-scan data packets
 - **Binary protocol**: Header (28 bytes) + Int16 sample data

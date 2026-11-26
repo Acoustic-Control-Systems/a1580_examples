@@ -718,10 +718,10 @@ Sets or gets the damping gap, independently of damping enable. Hardware uses 5 n
 < 100
 ```
 
-## Input impedance
+## Split input impedance
 
 **Description:**
-This property sets/gets the input impedance in Ohms
+This property sets/gets the impedance of the split input in Ohms.
 
 **Syntax:**
 ```
@@ -744,6 +744,32 @@ This property sets/gets the input impedance in Ohms
 > TRAN:IMP HIGH
 > TRAN:IMP?
 < HIGH
+```
+
+## Combined input load (ZONDER load)
+
+**Description:**
+Sets or queries the requested load on the combined input in Ohms. The query
+reports the requested setting, not physical feedback. Switching may produce a
+relay click.
+
+**Syntax:**
+```
+[SOURce:]TRANsmitter:LOAD <value>
+[SOURce:]TRANsmitter:LOAD?
+```
+
+**Parameters:**
+`<value> = {50 | 100 | 200 | 1000}`. The default is `1000`.
+
+**Warning:** `100` Ohm is for testing only and is not for production use. Apply
+this setting only if you understand its consequences.
+
+**Example:**
+```
+> TRAN:LOAD 1000
+> TRAN:LOAD?
+< 1000
 ```
 
 ## TGC Mode
