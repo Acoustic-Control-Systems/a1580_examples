@@ -735,13 +735,13 @@ def main():
     
     
     # =========================================================================
-    # Example 6: Configuring Combined Input Load and Pulser Settings
+    # Example 6: Configuring Pulser Output Load and Pulse Settings
     # =========================================================================
-    print("Example 6: Configuring Combined Input Load and Pulser Settings")
-    print("The combined input load sets input termination; pulser settings configure excitation.")
+    print("Example 6: Configuring Pulser Output Load and Pulse Settings")
+    print("The output load acts on the shared transmit/receive port, also in SPLIT mode.")
 
     # Firmware availability: Linux firmware 1.23 and later.
-    # Select the default 1000 Ohm load on the combined input.
+    # Select the default nominal 1000 Ohm pulser output load at OUT(COMB).
     # Switching may produce a relay click.
     print("\nSetting ZONDER load to 1000 Ohm...")
     success = set_parameter("zonder_load", 1000)

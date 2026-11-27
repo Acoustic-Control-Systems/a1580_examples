@@ -209,7 +209,7 @@ The API provides access to the following parameter categories:
 - `split_preamp` — Split preamplifier gain (+20 dB), ON/OFF
 - `combined_preamp` — Combined preamplifier gain (+20 dB), ON/OFF
 - `impedance` — Split input impedance setting, HIGH/200/1000
-- `zonder_load` — Requested load setting for the combined input in Ohms: 50, 100, 200, or 1000 (default 1000). Readback reports the requested setting, not physical feedback. Switching may produce a relay click.
+- `zonder_load` — Nominal pulser output load at the shared OUT(COMB) transmit/receive connector, in Ohms: 50, 100, 200, or 1000 (default 1000). It loads the pulser output in both SPLIT and COMBINED modes and is separate from split receiver input impedance. It can affect excitation, probe ringing, and the combined-mode received response, depending on the probe, cable, and hardware. The 1000 setting releases the optional load relays; it is not an open circuit. Physical switching requires fitted output-load relays. Readback reports the requested setting, not a measured impedance or physical relay feedback. Switching may produce a relay click.
 
 **Firmware availability:** `zonder_load` is available from Linux firmware 1.23.
 

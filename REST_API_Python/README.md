@@ -96,12 +96,17 @@ Scalar parameters return their values. `hardware_info` returns a dictionary with
 Failed requests return `None`. Use `set_parameter(name, value)` to change writable
 parameters. See [the REST reference](../REST_API.md) for response formats and errors.
 
-This configuration example sets `zonder_load`, the requested load on the combined input, to
-`1000` Ohm. The available settings are `50`, `100`, `200`, and `1000` Ohm.
-This setting is available from Linux firmware 1.23.
-Readback shows the requested setting, not physical feedback. Switching may
-produce a relay click. `100` Ohm is for testing only, not production, and should
-be applied only by operators who understand its consequences.
+This configuration example sets `zonder_load`, the nominal pulser output load at
+the shared OUT(COMB) transmit/receive connector, to its default `1000` Ohm. The
+available settings are `50`, `100`, `200`, and `1000` Ohm. The load remains on the
+pulser output in SPLIT and COMBINED modes; it is separate from split receiver
+input impedance. It can affect excitation, probe ringing, and the combined-mode
+received response, depending on the probe, cable, and hardware. The `1000` setting
+releases the optional load relays; it is not an open circuit. Physical switching
+requires fitted output-load relays. This setting is available from Linux firmware 1.23.
+Readback shows the requested setting, not a measured impedance or physical relay
+feedback. Switching may produce a relay click. `100` Ohm is for testing only, not
+production, and should be applied only by operators who understand its consequences.
 
 ### WebSocket
 - **Real-time streaming**: Continuous A-scan data packets

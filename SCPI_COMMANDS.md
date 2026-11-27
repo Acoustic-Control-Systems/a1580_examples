@@ -746,12 +746,16 @@ This property sets/gets the impedance of the split input in Ohms.
 < HIGH
 ```
 
-## Combined input load (ZONDER load)
+## Pulser output load (ZONDER load)
 
 **Description:**
-Sets or queries the requested load on the combined input in Ohms. The query
-reports the requested setting, not physical feedback. Switching may produce a
-relay click.
+Selects or queries the nominal resistive load on the pulser output at the shared
+OUT(COMB) transmit/receive connector. This load remains connected in SPLIT and
+COMBINED modes; it is separate from the split receiver input impedance. It can
+affect the excitation pulse, probe ringing, and combined-mode received response.
+The effect depends on the probe, cable, and hardware. The query reports the
+requested setting, not a measured impedance or physical relay feedback. Switching
+may produce a relay click.
 
 **Syntax:**
 ```
@@ -760,7 +764,9 @@ relay click.
 ```
 
 **Parameters:**
-`<value> = {50 | 100 | 200 | 1000}`. The default is `1000`.
+`<value> = {50 | 100 | 200 | 1000}` Ohm (nominal). The default is `1000`,
+which releases the optional load relays; it does not select an open circuit.
+Physical switching requires hardware fitted with the output-load relays.
 
 **Firmware availability:** From Linux firmware 1.23.
 

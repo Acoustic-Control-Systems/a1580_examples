@@ -88,7 +88,8 @@ def set_parameters(inst:Resource, data_length):
     logger.info(f"Impedance: {impedance}")
 
     # Firmware availability: Linux firmware 1.23 and later.
-    # Set the requested load on the combined input to its default 1000 Ohm value.
+    # Select the default nominal 1000 Ohm pulser output load at OUT(COMB).
+    # This loads the shared transmit/receive port, also in SPLIT mode.
     # Switching may produce a relay click.
     inst.write('TRAN:LOAD 1000')
     zonder_load: str = inst.query('TRAN:LOAD?')
