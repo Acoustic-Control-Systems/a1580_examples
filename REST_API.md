@@ -75,6 +75,11 @@ The API provides granular error reporting with the following error codes:
 | `PUT` | Set parameter value (alias for POST) | Yes (JSON with "value" field) |
 | `OPTIONS` | CORS preflight | No |
 
+POST and PUT are equivalent for writable `/api/v1/<parameter>` endpoints,
+including `adc_zero` and `gain_fix`. The full calibration import also accepts
+POST and PUT; GET exports saved defaults. Read-only and `/config/` endpoints
+have their own method restrictions.
+
 ## User Data Endpoint
 
 **Firmware availability:** GET and POST /config/user-data from firmware 1.15; the documented 256 KiB payload limit is available from firmware 1.16.
@@ -142,9 +147,9 @@ The keys `sys`, `con`, `ana`, and `pwr` are always present. The `pwr` field
 reports the power supply plate revision. A missing,
 malformed, duplicate, or oversized entry is `null` for that plate. Versions are
 strings, preserving major/minor components (for example `"1.10"`). These are the
-revisions provisioned in `/run/media/mmcblk0p1/DEV_INFO.TXT`, not live detection
-of fitted hardware. The main firmware caches the document at startup; restart
-that service after changing the provisioning file.
+revisions supplied with the device, not live detection of fitted hardware. The
+provisioned revisions are cached at startup. Restart the instrument after changing
+them.
 
 If the file cannot be read at startup, HTTP 503 returns:
 
@@ -211,13 +216,120 @@ The API provides access to the following parameter categories:
 - `impedance` — Split input impedance setting, HIGH/200/1000
 - `zonder_load` — Nominal pulser output load at the shared OUT(COMB) transmit/receive connector, in Ohms: 50, 100, 200, or 1000 (default 1000). It loads the pulser output in both SPLIT and COMBINED modes and is separate from split receiver input impedance. It can affect excitation, probe ringing, and the combined-mode received response, depending on the probe, cable, and hardware. The 1000 setting releases the optional load relays; it is not an open circuit. Physical switching requires fitted output-load relays. Readback reports the requested setting, not a measured impedance or physical relay feedback. Switching may produce a relay click.
 
-**Firmware availability:** `zonder_load` is available from Linux firmware 1.23.
+**Firmware availability:** `zonder_load` is available from firmware 1.23.
 
 **Warning:** `zonder_load` value `100` Ohm is for testing only and is not for production use. Apply it only if you understand its consequences.
 
 - `clean_memory` — Clear device memory (write-only)
 - `start_auto_ascan` — Start automatic A-scan acquisition (write-only)
 - `stop_auto_ascan` — Stop automatic A-scan acquisition (write-only)
+
+## ADC calibration
+
+**Availability:** From firmware 1.24.
+
+Each device has its own calibration. At startup, the instrument loads its saved
+calibration. Individual setters change active runtime values only. A full JSON
+import replaces both saved defaults and applies both values immediately.
+
+| Method | Path | Effect |
+|---|---|---|
+| `GET` | `/api/v1/adc_zero` | Read active runtime offset. |
+| `POST` / `PUT` | `/api/v1/adc_zero` | Set runtime offset; integer -1000..1000 ADC counts. |
+| `GET` | `/api/v1/gain_fix` | Read active runtime correction. |
+| `POST` / `PUT` | `/api/v1/gain_fix` | Set runtime correction; finite -10..10 dB. |
+| `GET` | `/api/v1/calibration` | Export saved defaults as raw JSON. |
+| `POST` / `PUT` | `/api/v1/calibration` | Replace both saved defaults and both active values. |
+
+Runtime setters use the usual `{"value":number}` request and wrapped response.
+The calibration endpoint accepts and returns raw JSON without a `status`/`data`
+envelope. Its schema requires exactly these fields:
+
+```json
+{"schema_version":1,"gain_fix":0.0,"adc_zero":0}
+```
+
+`schema_version` must be integer 1. `gain_fix` must be finite and within
+-10..10 dB; `adc_zero` must be an integer within -1000..1000 ADC counts. Missing,
+duplicate, unknown, or incorrectly typed fields are invalid. The limit is 1024
+UTF-8 bytes. Invalid objects return HTTP 400; a storage error returns HTTP 500.
+For firmware builds with the method update, POST and PUT are equivalent for a
+full import. Use POST as the primary method in new clients. Earlier firmware
+builds may require PUT.
+
+**Calibration warning:** Calibration values supplied with each device are specific to that instrument.
+Incorrect values reduce measurement accuracy. Before changing calibration, export
+and keep the saved JSON from this same device. Use only measured or authorized
+values for this device; do not import example values or another device's values.
+Individual setters affect active readings until the instrument restarts but do
+not change saved defaults. A full JSON import replaces both saved defaults and both
+active values immediately. The saved calibration remains after restart and normal
+firmware updates.
+
+Set individual runtime values:
+
+```bash
+curl --fail-with-body -X POST -H 'Content-Type: application/json' \
+  -d '{"value":120}' 'http://192.168.200.18/api/v1/adc_zero'
+curl --fail-with-body -X POST -H 'Content-Type: application/json' \
+  -d '{"value":1.5}' 'http://192.168.200.18/api/v1/gain_fix'
+```
+
+Export saved defaults, or explicitly import a replacement file:
+
+```bash
+curl --fail-with-body 'http://192.168.200.18/api/v1/calibration' --output calibration.json
+curl --fail-with-body -X POST -H 'Content-Type: application/json' \
+  --data-binary @calibration.json 'http://192.168.200.18/api/v1/calibration'
+```
+
+Legacy text commands `ADC ZERO` and `TVG ZERO` also affect runtime only. A timeout
+leaves an import outcome unknown; read the saved defaults before retrying.
+
+Use [the REST calibration example](REST_API_Python/calibration.py) for export,
+runtime changes, and import. Its `defaults` subcommand performs a read-only
+export; `set` and `import` explicitly write to the device.
+
+### Calibration workflows
+
+**Temporary tuning.** Use the individual endpoints to change runtime values. The
+values `120` and `1.5` below are syntax examples only.
+These changes do not update the saved JSON. Read them back from the individual endpoints;
+`GET /api/v1/calibration` continues to return the saved defaults. The values revert
+to those defaults at the next restart.
+
+```bash
+curl --fail-with-body -X POST -H 'Content-Type: application/json' \
+  -d '{"value":120}' 'http://192.168.200.18/api/v1/adc_zero'
+curl --fail-with-body -X POST -H 'Content-Type: application/json' \
+  -d '{"value":1.5}' 'http://192.168.200.18/api/v1/gain_fix'
+curl --fail-with-body 'http://192.168.200.18/api/v1/adc_zero'
+curl --fail-with-body 'http://192.168.200.18/api/v1/calibration'
+```
+
+**Save a new calibration.** Export this instrument's saved values and keep the
+backup. Copy it to a working file. Edit one field using the value calibrated for
+this instrument, retain the other field and `schema_version`, then import the whole
+object. The import saves it as the new per-device default and applies both values
+immediately. Restore the backup by importing it if you need to roll back.
+
+```bash
+curl --fail-with-body 'http://192.168.200.18/api/v1/calibration' --output calibration-backup.json
+cp calibration-backup.json calibration-working.json
+# Edit calibration-working.json with this instrument's calibrated values.
+curl --fail-with-body -X POST -H 'Content-Type: application/json' \
+  --data-binary @calibration-working.json 'http://192.168.200.18/api/v1/calibration'
+# Roll back: import the saved backup.
+curl --fail-with-body -X POST -H 'Content-Type: application/json' \
+  --data-binary @calibration-backup.json 'http://192.168.200.18/api/v1/calibration'
+```
+
+| Event | Result |
+|---|---|
+| Individual setter | Changes runtime only; saved defaults stay unchanged. |
+| Restart or power cycle | Loads the last saved calibration. |
+| Normal firmware update | Preserves the saved calibration; it loads at the next startup. |
+| Full calibration import | Replaces saved defaults and applies both values at once. |
 
 ## Examples with curl
 

@@ -74,11 +74,11 @@ plates = document["data"]["plates"]
 
 Configure the PyVISA socket with `read_termination = "\r\n"` and
 `write_termination = "\r\n"`; the block reader consumes the trailing CRLF so
-that the next query starts at its own response. The `pwr` field reports the power supply plate revision. Each version is a string; an
-unknown, malformed, duplicate, or oversized plate entry is `null`. The document
-is cached from `DEV_INFO.TXT` when the main firmware starts, so it describes
-provisioned revisions rather than live hardware detection. If the file is
-unreadable, the block contains
+that the next query starts at its own response. The `pwr` field reports the power
+supply plate revision. Each version is a string; an unknown, malformed, duplicate,
+or oversized plate entry is `null`. The document reports provisioned revisions,
+not live hardware detection. If the provisioned information is unavailable, the
+block contains
 `{"status":"error","message":"hardware information unavailable"}`. Use the
 block's length instead of assuming every response starts with `#288`.
 
@@ -145,6 +145,105 @@ SCPI standard version
 > SYST:VERS?
 < 1999.0
 ```
+
+# CALibration Subsystem
+
+**Availability:** From firmware 1.24.
+
+Each device has its own calibration. At startup, the instrument loads its saved
+calibration. Individual setters change active runtime values only. A full JSON
+import replaces both saved defaults and applies both values immediately.
+The REST full-object endpoint accepts POST and PUT for firmware builds with the
+calibration method update; GET exports saved defaults. Earlier builds may accept
+PUT only. See [REST_API.md](REST_API.md) for the endpoint and examples.
+
+| Command | Effect |
+|---|---|
+| `CALibration:ADC:ZERO[?]` | Set or read runtime offset; integer -1000..1000 ADC counts. |
+| `CALibration:GAIN:FIX[?]` | Set or read runtime correction; finite -10..10 dB. |
+| `CALibration:DATA?` | Export saved defaults as a UTF-8 JSON definite-length block. |
+| `CALibration:DATA <block>` | Validate, save, and immediately apply the complete JSON object. |
+
+**Calibration warning:** Calibration values supplied with each device are specific to that instrument.
+Incorrect values reduce measurement accuracy. Before changing calibration, export
+and keep the saved JSON from this same device. Use only measured or authorized
+values for this device; do not import examples or another device's values.
+Individual setters affect active readings until restart but do not change saved
+defaults. A full import replaces both saved defaults and both
+active values immediately. The saved calibration remains after restart and normal
+firmware updates.
+
+The schema requires exactly three fields. `schema_version` must be integer 1.
+`gain_fix` must be finite and within -10..10; `adc_zero` must be an integer
+within -1000..1000. Missing, unknown, duplicate, or incorrectly typed fields
+are invalid. The JSON limit is 1024 UTF-8 bytes.
+
+Set or query an individual runtime value with the short command forms below. The
+values `120` and `1.5` are demonstration values only. These commands do not change
+the saved calibration object:
+
+```text
+> CAL:ADC:ZERO 120
+> CAL:ADC:ZERO?
+< 120
+> CAL:GAIN:FIX 1.5
+> CAL:GAIN:FIX?
+< 1.5
+> CAL:DATA?
+< #...{saved JSON bytes}
+```
+
+Check `SYST:ERR?` after each write. `CAL:DATA?` reads the saved defaults, while
+the two individual queries read runtime values.
+
+```json
+{"schema_version":1,"gain_fix":1.5,"adc_zero":120}
+```
+
+The values in this JSON are an example, not calibrated values for a device. The
+compact JSON is 50 bytes without a final newline. Its upload command is:
+
+```text
+CAL:DATA #250{"schema_version":1,"gain_fix":1.5,"adc_zero":120}
+```
+
+Send a line terminator after the command. The firmware export includes LF in
+the JSON payload, then adds the separate SCPI CRLF terminator. For these
+nonzero values, the response bytes are shown below with LF and CRLF escaped:
+
+```text
+> CAL:DATA?
+< #251{"schema_version":1,"gain_fix":1.5,"adc_zero":120}\n\r\n
+> CAL:ADC:ZERO?
+< 120
+> CAL:GAIN:FIX?
+< 1.5
+```
+
+Calculate the block prefix from UTF-8 bytes, excluding the prefix and the
+separate SCPI terminator. The zero-valued [sample JSON](calibration.json) documents the file format; do not
+use it as a device calibration. It has 49 bytes including its final LF, so its
+upload prefix is `#249`.
+
+Check `SYSTem:ERRor?` after a write. Invalid requests and storage errors report
+nonzero errors. A timeout leaves the import outcome unknown;
+query `CAL:DATA?` before retrying. To change one saved field, export the full
+object with `CAL:DATA?`, save a backup, and edit a copy using this instrument's
+calibrated values while preserving the other fields. Then import the complete object
+with `CAL:DATA <block>`. This saves both defaults and
+applies both values immediately. Keep a copy of the exported JSON to roll back.
+
+| Event | Result |
+|---|---|
+| Individual setter | Changes runtime only; saved defaults stay unchanged. |
+| Restart or power cycle | Loads the last saved calibration. |
+| Normal firmware update | Preserves the saved calibration; it loads at the next startup. |
+| `CAL:DATA <block>` import | Replaces saved defaults and applies both values at once. |
+
+The [SCPI calibration example](SCPI_Python/calibration.py) handles fragmented
+blocks and error checks. Its `defaults` subcommand exports without writing;
+`set` changes runtime only, and `import` saves and applies a file. Legacy text
+commands `ADC ZERO` and `TVG ZERO` also change runtime only.
 
 # SOURce Subsystem
 
@@ -768,7 +867,7 @@ may produce a relay click.
 which releases the optional load relays; it does not select an open circuit.
 Physical switching requires hardware fitted with the output-load relays.
 
-**Firmware availability:** From Linux firmware 1.23.
+**Firmware availability:** From firmware 1.23.
 
 **Warning:** `100` Ohm is for testing only and is not for production use. Apply
 this setting only if you understand its consequences.
@@ -1110,7 +1209,8 @@ Provides the SCPI library's operation-complete and wait commands. They do not ve
 ## Reset and self-test
 
 **Description:**
-These commands are registered in the firmware, but *RST only logs a reset request and does not restore device settings. *TST? is a stub that returns zero.
+These commands are registered in the firmware. *RST only logs a reset request. It
+does not reset device settings or reload saved calibration. *TST? is a stub that returns zero.
 
 **Syntax:**
 ```

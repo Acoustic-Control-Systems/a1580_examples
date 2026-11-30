@@ -103,7 +103,7 @@ pulser output in SPLIT and COMBINED modes; it is separate from split receiver
 input impedance. It can affect excitation, probe ringing, and the combined-mode
 received response, depending on the probe, cable, and hardware. The `1000` setting
 releases the optional load relays; it is not an open circuit. Physical switching
-requires fitted output-load relays. This setting is available from Linux firmware 1.23.
+requires fitted output-load relays. This setting is available from firmware 1.23.
 Readback shows the requested setting, not a measured impedance or physical relay
 feedback. Switching may produce a relay click. `100` Ohm is for testing only, not
 production, and should be applied only by operators who understand its consequences.
@@ -158,6 +158,65 @@ and stop with `set_parameter("stop_auto_ascan", 1)`. Writing zero to
 `start_auto_ascan` still starts acquisition. The full example stops a stale run
 before connecting and always attempts stop/disconnect during cleanup. Waveform
 capture has a ten-second deadline when insufficient data arrives.
+
+## ADC calibration example
+
+**Availability:** From firmware 1.24.
+
+calibration.py demonstrates the per-device saved calibration object and the
+runtime-only setters. The defaults subcommand performs a read-only export.
+The scripts write only when you select set or import explicitly.
+The calibration CLI scripts require Python 3.7 or newer.
+For direct REST requests, the full `/api/v1/calibration` import accepts POST and
+PUT in firmware builds with the method update; GET exports saved defaults.
+Earlier builds may accept PUT only. See [the REST reference](../REST_API.md).
+
+The `>` and `cp` commands below use Bash (including Git Bash or WSL). Imported
+JSON files must be UTF-8; Windows PowerShell 5.1 `>` redirection writes UTF-16.
+
+**Calibration warning:** Calibration values supplied with each device are specific to that instrument.
+Incorrect values reduce measurement accuracy. Before changing calibration, export
+and keep the saved JSON from this same device. Use only measured or authorized
+values for this device; do not import examples or another device's values.
+Individual setters can affect active readings until restart but do not change
+saved defaults. Import replaces both saved defaults and both active
+values immediately. The saved calibration remains after restart and normal firmware
+updates.
+
+~~~bash
+cd REST_API_Python
+python calibration.py --host 192.168.200.18 defaults > calibration-backup.json
+python calibration.py --host 192.168.200.18 get adc_zero
+python calibration.py --host 192.168.200.18 set adc_zero 120
+python calibration.py --host 192.168.200.18 set gain_fix 1.5
+cp calibration-backup.json ../calibration-working.json
+# Edit the copy with this instrument's calibrated values.
+python calibration.py --host 192.168.200.18 import ../calibration-working.json
+# Roll back by importing the saved JSON.
+python calibration.py --host 192.168.200.18 import calibration-backup.json
+cd ../SCPI_Python
+python calibration.py --host 192.168.200.18 defaults > calibration-backup.json
+python calibration.py --host 192.168.200.18 get gain_fix
+python calibration.py --host 192.168.200.18 set adc_zero 120
+python calibration.py --host 192.168.200.18 set gain_fix 1.5
+cp calibration-backup.json ../calibration-working.json
+# Edit the copy with this instrument's calibrated values.
+python calibration.py --host 192.168.200.18 import ../calibration-working.json
+~~~
+
+The REST example uses Python's standard library. The SCPI example connects to
+the command port (default 5025), forms block lengths from UTF-8 byte counts,
+reassembles fragmented block responses, and reads SYST:ERR? after writes.
+Values `120` and `1.5` in the commands are syntax examples only. The checked-in
+`calibration.json` documents the format; do not import it as device calibration.
+Both tools use a 60-second command timeout. `defaults` reads the saved object;
+`get` reads one runtime value; `set` changes one runtime value only. Editing the
+exported full JSON and running `import` replaces the saved defaults and applies both
+parameters immediately. Import the backup file to restore the previous calibration.
+A runtime-only change is lost at restart. Saved calibration remains after a
+power cycle and a normal firmware update. If import
+times out, read `defaults` before retrying because the write may already have
+completed.
 
 ## Examples Included
 
