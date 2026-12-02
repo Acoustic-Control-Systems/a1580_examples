@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read or explicitly update A1580 saved and runtime calibration values."""
+"""Read or explicitly update A1580 saved calibration values."""
 import argparse
 import json
 import math
@@ -22,7 +22,7 @@ def request(base, path, method="GET", body=None, timeout=60):
         detail = error.read().decode("utf-8", "replace")
         raise RuntimeError(f"HTTP {error.code}: {detail}") from error
     except TimeoutError as error:
-        raise RuntimeError("REST request timed out; import outcome is unknown. Read defaults before retrying.") from error
+        raise RuntimeError("REST request timed out; calibration write outcome is unknown. Read defaults before retrying.") from error
     except URLError as error:
         raise RuntimeError(f"REST request failed: {error.reason}") from error
 
@@ -34,10 +34,10 @@ def main():
     parser.add_argument("--timeout", type=float, default=60)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("defaults", help="read saved defaults (read-only)")
-    runtime = sub.add_parser("get", help="read one runtime value")
-    runtime.add_argument("parameter", choices=("adc_zero", "gain_fix"))
-    setter = sub.add_parser("set", help="change one runtime value only")
-    setter.add_argument("parameter", choices=("adc_zero", "gain_fix"))
+    runtime = sub.add_parser("get", help="read one selected calibration value")
+    runtime.add_argument("parameter", choices=("adc_zero", "gain_fix_split", "gain_fix_combined"))
+    setter = sub.add_parser("set", help="save and apply one calibration value")
+    setter.add_argument("parameter", choices=("adc_zero", "gain_fix_split", "gain_fix_combined"))
     setter.add_argument("value", type=float)
     importer = sub.add_parser("import", help="save and immediately apply a JSON file")
     importer.add_argument("file", type=Path)
@@ -62,12 +62,12 @@ def main():
             value = int(args.value)
         else:
             if not -10 <= args.value <= 10:
-                raise ValueError("gain_fix must be from -10 to 10 dB")
+                raise ValueError("gain correction must be from -10 to 10 dB")
             value = args.value
         body = json.dumps({"value": value}, separators=(",", ":")).encode("utf-8")
         _, payload = request(base, "/" + args.parameter, "POST", body, args.timeout)
         print(payload.decode("utf-8"))
-        print("Runtime value changed; saved defaults were not written.")
+        print("Calibration value saved and applied.")
     else:
         payload = args.file.read_bytes()
         if len(payload) > MAX_BYTES:

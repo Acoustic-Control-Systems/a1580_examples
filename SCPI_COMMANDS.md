@@ -148,102 +148,63 @@ SCPI standard version
 
 # CALibration Subsystem
 
-**Availability:** From firmware 1.24.
+**Availability:** Split and combined gain fields and automatic persistence by
+individual setters are available from firmware **1.25**.
 
-Each device has its own calibration. At startup, the instrument loads its saved
-calibration. Individual setters change active runtime values only. A full JSON
-import replaces both saved defaults and applies both values immediately.
-The REST full-object endpoint accepts POST and PUT for firmware builds with the
-calibration method update; GET exports saved defaults. Earlier builds may accept
-PUT only. See [REST_API.md](REST_API.md) for the endpoint and examples.
+Each instrument has its own saved calibration. At startup and after an operating-
+mode change, the instrument uses the saved correction for the active receiver mode.
+A successful setter saves and immediately applies its value. If saving fails before
+the update commits, the old saved and active values remain in effect. REST full-object
+imports accept POST and PUT; GET exports the saved object. See [REST_API.md](REST_API.md)
+for the endpoint and examples.
+DIAGNOSTIC mode uses the SPLIT correction. Saving a correction for an inactive mode
+does not change the correction currently in use; it takes effect when that mode is
+selected. The split and combined commands below target their named modes.
 
 | Command | Effect |
 |---|---|
-| `CALibration:ADC:ZERO[?]` | Set or read runtime offset; integer -1000..1000 ADC counts. |
-| `CALibration:GAIN:FIX[?]` | Set or read runtime correction; finite -10..10 dB. |
+| `CALibration:ADC:ZERO[?]` | Set or read saved ADC offset; integer -1000..1000 ADC counts. |
+| `CALibration:GAIN:FIX:SPLit[?]` | Set or read the SPLIT-mode correction. |
+| `CALibration:GAIN:FIX:COMBined[?]` | Set or read the COMBINED-mode correction. |
 | `CALibration:DATA?` | Export saved defaults as a UTF-8 JSON definite-length block. |
 | `CALibration:DATA <block>` | Validate, save, and immediately apply the complete JSON object. |
 
-**Calibration warning:** Calibration values supplied with each device are specific to that instrument.
-Incorrect values reduce measurement accuracy. Before changing calibration, export
-and keep the saved JSON from this same device. Use only measured or authorized
-values for this device; do not import examples or another device's values.
-Individual setters affect active readings until restart but do not change saved
-defaults. A full import replaces both saved defaults and both
-active values immediately. The saved calibration remains after restart and normal
-firmware updates.
+**Calibration warning:** Calibration values supplied with each device are specific to that instrument. Incorrect values reduce measurement accuracy. Before changing calibration, export and keep the saved JSON from this same device. Use only measured or authorized values for this device; do not import examples or another device's values. A full import replaces all saved defaults and applies them immediately. The saved calibration remains after restart and normal firmware updates. There is no automatic factory calibration restore; restore values by importing the backup made for this instrument.
 
-The schema requires exactly three fields. `schema_version` must be integer 1.
-`gain_fix` must be finite and within -10..10; `adc_zero` must be an integer
-within -1000..1000. Missing, unknown, duplicate, or incorrectly typed fields
-are invalid. The JSON limit is 1024 UTF-8 bytes.
+The current calibration object uses integer `schema_version` 1 and has exactly
+these four fields:
+`schema_version`, `gain_fix_split`, `gain_fix_combined`, and `adc_zero`. Both gain
+values must be finite and within -10..10; `adc_zero` must be an integer within
+-1000..1000. Missing, unknown, duplicate, or incorrectly typed fields are invalid.
+The JSON limit is 1024 UTF-8 bytes. The legacy schema version 1 object with the
+single `gain_fix` field remains accepted and initializes both mode corrections.
+Exports use the four-field schema version 1 shape.
 
-Set or query an individual runtime value with the short command forms below. The
-values `120` and `1.5` are demonstration values only. These commands do not change
-the saved calibration object:
-
+Set or query a correction. The values below are syntax examples only.
 ```text
-> CAL:ADC:ZERO 120
-> CAL:ADC:ZERO?
-< 120
-> CAL:GAIN:FIX 1.5
-> CAL:GAIN:FIX?
+> CAL:GAIN:FIX:SPL 1.5
+> CAL:GAIN:FIX:COMB 2.0
+> CAL:GAIN:FIX:COMB?
+< 2.0
+> CAL:GAIN:FIX:SPL?
 < 1.5
 > CAL:DATA?
 < #...{saved JSON bytes}
 ```
 
-Check `SYST:ERR?` after each write. `CAL:DATA?` reads the saved defaults, while
-the two individual queries read runtime values.
+Check `SYST:ERR?` after each write. Individual queries read the specified ADC
+offset or mode-specific gain correction; `CAL:DATA?` reads saved defaults. A failed save before
+commit leaves the previous saved and active values unchanged.
 
-```json
-{"schema_version":1,"gain_fix":1.5,"adc_zero":120}
-```
-
-The values in this JSON are an example, not calibrated values for a device. The
-compact JSON is 50 bytes without a final newline. Its upload command is:
-
-```text
-CAL:DATA #250{"schema_version":1,"gain_fix":1.5,"adc_zero":120}
-```
-
-Send a line terminator after the command. The firmware export includes LF in
-the JSON payload, then adds the separate SCPI CRLF terminator. For these
-nonzero values, the response bytes are shown below with LF and CRLF escaped:
-
-```text
-> CAL:DATA?
-< #251{"schema_version":1,"gain_fix":1.5,"adc_zero":120}\n\r\n
-> CAL:ADC:ZERO?
-< 120
-> CAL:GAIN:FIX?
-< 1.5
-```
-
-Calculate the block prefix from UTF-8 bytes, excluding the prefix and the
-separate SCPI terminator. The zero-valued [sample JSON](calibration.json) documents the file format; do not
-use it as a device calibration. It has 49 bytes including its final LF, so its
-upload prefix is `#249`.
-
-Check `SYSTem:ERRor?` after a write. Invalid requests and storage errors report
-nonzero errors. A timeout leaves the import outcome unknown;
-query `CAL:DATA?` before retrying. To change one saved field, export the full
-object with `CAL:DATA?`, save a backup, and edit a copy using this instrument's
-calibrated values while preserving the other fields. Then import the complete object
-with `CAL:DATA <block>`. This saves both defaults and
-applies both values immediately. Keep a copy of the exported JSON to roll back.
-
-| Event | Result |
-|---|---|
-| Individual setter | Changes runtime only; saved defaults stay unchanged. |
-| Restart or power cycle | Loads the last saved calibration. |
-| Normal firmware update | Preserves the saved calibration; it loads at the next startup. |
-| `CAL:DATA <block>` import | Replaces saved defaults and applies both values at once. |
+The sample [calibration.json](calibration.json) documents schema version 1; do not use it
+as a device calibration. To check a device, export a same-instrument backup, set
+distinct in-range SPLIT and COMBINED corrections and an ADC offset, switch modes
+and verify each correction, then cold-restart and verify all three saved values.
+Restore the exact backup afterward.
 
 The [SCPI calibration example](SCPI_Python/calibration.py) handles fragmented
-blocks and error checks. Its `defaults` subcommand exports without writing;
-`set` changes runtime only, and `import` saves and applies a file. Legacy text
-commands `ADC ZERO` and `TVG ZERO` also change runtime only.
+blocks and error checks. Its `defaults` action exports without writing; `set`
+persists and applies one value, and `import` saves and applies a complete file.
 
 # SOURce Subsystem
 

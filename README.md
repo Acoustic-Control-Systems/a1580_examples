@@ -4,7 +4,7 @@ Examples for integration of A1580 Sonic Ultrasonic Pulser-Receiver frontend unit
 # Files
 * [SCPI commands](SCPI_COMMANDS.md) - List of supported SCPI commands for controlling the A1580 device
 * [REST API](REST_API.md) - Documentation for the REST API interface of the A1580 device
-* [ADC calibration recipes](REST_API_Python/README.md#adc-calibration-example) - Runtime tuning, saved defaults, JSON import, REST POST/PUT methods, and restart behavior
+* [ADC calibration recipes](REST_API_Python/README.md#adc-calibration-example) - Mode-specific gain values, persistent setters, JSON import, and restart behavior
 
 * [SCPI protocol example](SCPI_Python/example_scpi_protocol.py) - Read identity, acquisition settings, and plate revisions, control the device via SCPI, and receive A-scan data over the TCP data port
 * [Common functions](SCPI_Python/common_functions.py) - Shared utility functions for device control and data processing

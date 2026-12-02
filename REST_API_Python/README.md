@@ -161,11 +161,12 @@ capture has a ten-second deadline when insufficient data arrives.
 
 ## ADC calibration example
 
-**Availability:** From firmware 1.24.
+**Availability:** Split and combined gain fields and automatic persistence by
+individual setters are available from firmware **1.25**.
 
 calibration.py demonstrates the per-device saved calibration object and the
-runtime-only setters. The defaults subcommand performs a read-only export.
-The scripts write only when you select set or import explicitly.
+persistent setters. The `defaults` action performs a read-only export. The scripts
+write only when you select `set` or `import` explicitly.
 The calibration CLI scripts require Python 3.7 or newer.
 For direct REST requests, the full `/api/v1/calibration` import accepts POST and
 PUT in firmware builds with the method update; GET exports saved defaults.
@@ -178,17 +179,25 @@ JSON files must be UTF-8; Windows PowerShell 5.1 `>` redirection writes UTF-16.
 Incorrect values reduce measurement accuracy. Before changing calibration, export
 and keep the saved JSON from this same device. Use only measured or authorized
 values for this device; do not import examples or another device's values.
-Individual setters can affect active readings until restart but do not change
-saved defaults. Import replaces both saved defaults and both active
-values immediately. The saved calibration remains after restart and normal firmware
-updates.
+Each setter saves and applies the selected value. Use `gain_fix_split` or
+`gain_fix_combined` to target a specific mode. DIAGNOSTIC mode uses the SPLIT
+correction; updating an inactive-mode correction takes effect when that mode is selected. A full import replaces all saved defaults and applies them
+immediately. The saved calibration remains after restart and normal firmware
+updates. If saving fails before commit, the old saved and active values remain.
+There is no automatic factory calibration restore; use the backup made for this
+instrument if you need to restore its previous values.
+Calibration JSON uses integer `schema_version` 1 with separate split and combined
+gain fields. The legacy version 1 object with a single `gain_fix` field remains
+accepted and initializes both mode-specific corrections; exports use the four-field shape.
 
 ~~~bash
 cd REST_API_Python
 python calibration.py --host 192.168.200.18 defaults > calibration-backup.json
 python calibration.py --host 192.168.200.18 get adc_zero
 python calibration.py --host 192.168.200.18 set adc_zero 120
-python calibration.py --host 192.168.200.18 set gain_fix 1.5
+python calibration.py --host 192.168.200.18 set gain_fix_split 1.5
+python calibration.py --host 192.168.200.18 set gain_fix_combined 2.0
+python calibration.py --host 192.168.200.18 get gain_fix_split
 cp calibration-backup.json ../calibration-working.json
 # Edit the copy with this instrument's calibrated values.
 python calibration.py --host 192.168.200.18 import ../calibration-working.json
@@ -196,9 +205,10 @@ python calibration.py --host 192.168.200.18 import ../calibration-working.json
 python calibration.py --host 192.168.200.18 import calibration-backup.json
 cd ../SCPI_Python
 python calibration.py --host 192.168.200.18 defaults > calibration-backup.json
-python calibration.py --host 192.168.200.18 get gain_fix
+python calibration.py --host 192.168.200.18 get gain_fix_split
 python calibration.py --host 192.168.200.18 set adc_zero 120
-python calibration.py --host 192.168.200.18 set gain_fix 1.5
+python calibration.py --host 192.168.200.18 set gain_fix_split 1.5
+python calibration.py --host 192.168.200.18 set gain_fix_combined 2.0
 cp calibration-backup.json ../calibration-working.json
 # Edit the copy with this instrument's calibrated values.
 python calibration.py --host 192.168.200.18 import ../calibration-working.json
@@ -210,10 +220,10 @@ reassembles fragmented block responses, and reads SYST:ERR? after writes.
 Values `120` and `1.5` in the commands are syntax examples only. The checked-in
 `calibration.json` documents the format; do not import it as device calibration.
 Both tools use a 60-second command timeout. `defaults` reads the saved object;
-`get` reads one runtime value; `set` changes one runtime value only. Editing the
-exported full JSON and running `import` replaces the saved defaults and applies both
-parameters immediately. Import the backup file to restore the previous calibration.
-A runtime-only change is lost at restart. Saved calibration remains after a
+`get` reads one selected value; `set` saves and applies one value. Editing the
+exported full JSON and running `import` replaces the saved defaults and applies all
+three values immediately. Import the backup file to restore the previous calibration.
+Saved calibration remains after a
 power cycle and a normal firmware update. If import
 times out, read `defaults` before retrying because the write may already have
 completed.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read or explicitly update A1580 calibration over the SCPI socket."""
+"""Read or explicitly update A1580 saved calibration over the SCPI socket."""
 import argparse
 import json
 import math
@@ -82,7 +82,7 @@ class SCPI:
         try:
             result = self.query("SYST:ERR?")
         except socket.timeout as error:
-            raise RuntimeError("SCPI write result is unknown; query CAL:DATA? before retrying an import.") from error
+            raise RuntimeError("SCPI write result is unknown; query CAL:DATA? before retrying.") from error
         try:
             code_text, message = result.split(",", 1)
             code = int(code_text.strip())
@@ -99,10 +99,10 @@ def main():
     parser.add_argument("--timeout", type=float, default=60.0)
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("defaults", help="read saved defaults (read-only)")
-    runtime = sub.add_parser("get", help="read one runtime value")
-    runtime.add_argument("parameter", choices=("adc_zero", "gain_fix"))
-    setter = sub.add_parser("set", help="change one runtime value only")
-    setter.add_argument("parameter", choices=("adc_zero", "gain_fix"))
+    runtime = sub.add_parser("get", help="read one selected calibration value")
+    runtime.add_argument("parameter", choices=("adc_zero", "gain_fix_split", "gain_fix_combined"))
+    setter = sub.add_parser("set", help="save and apply one calibration value")
+    setter.add_argument("parameter", choices=("adc_zero", "gain_fix_split", "gain_fix_combined"))
     setter.add_argument("value", type=float)
     importer = sub.add_parser("import", help="save and immediately apply a JSON file")
     importer.add_argument("file", type=Path)
@@ -114,7 +114,12 @@ def main():
             document = json.loads(payload.decode("utf-8"))
             print(json.dumps(document, indent=2, ensure_ascii=False))
         elif args.action == "get":
-            command = "CAL:ADC:ZERO?" if args.parameter == "adc_zero" else "CAL:GAIN:FIX?"
+            commands = {
+                "adc_zero": "CAL:ADC:ZERO?",
+                "gain_fix_split": "CAL:GAIN:FIX:SPL?",
+                "gain_fix_combined": "CAL:GAIN:FIX:COMB?",
+            }
+            command = commands[args.parameter]
             print(instrument.query(command))
         elif args.action == "set":
             if not math.isfinite(args.value):
@@ -125,10 +130,14 @@ def main():
                 command = f"CAL:ADC:ZERO {int(args.value)}"
             else:
                 if not -10 <= args.value <= 10:
-                    raise ValueError("gain_fix must be from -10 to 10 dB")
-                command = f"CAL:GAIN:FIX {args.value}"
+                    raise ValueError("gain correction must be from -10 to 10 dB")
+                commands = {
+                    "gain_fix_split": "CAL:GAIN:FIX:SPL",
+                    "gain_fix_combined": "CAL:GAIN:FIX:COMB",
+                }
+                command = f"{commands[args.parameter]} {args.value}"
             instrument.write(command)
-            print("Runtime value changed; saved defaults were not written.")
+            print("Calibration value saved and applied.")
         else:
             payload = args.file.read_bytes()
             if len(payload) > MAX_BYTES:

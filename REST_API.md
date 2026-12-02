@@ -76,9 +76,9 @@ The API provides granular error reporting with the following error codes:
 | `OPTIONS` | CORS preflight | No |
 
 POST and PUT are equivalent for writable `/api/v1/<parameter>` endpoints,
-including `adc_zero` and `gain_fix`. The full calibration import also accepts
-POST and PUT; GET exports saved defaults. Read-only and `/config/` endpoints
-have their own method restrictions.
+including `adc_zero`, `gain_fix_split`, and `gain_fix_combined`.
+The full calibration import also accepts POST and PUT; GET exports saved
+defaults. Read-only and `/config/` endpoints have their own method restrictions.
 
 ## User Data Endpoint
 
@@ -226,56 +226,63 @@ The API provides access to the following parameter categories:
 
 ## ADC calibration
 
-**Availability:** From firmware 1.24.
+**Availability:** Split and combined gain fields and automatic persistence by
+individual setters are available from firmware **1.25**.
 
-Each device has its own calibration. At startup, the instrument loads its saved
-calibration. Individual setters change active runtime values only. A full JSON
-import replaces both saved defaults and applies both values immediately.
+Each instrument has its own saved calibration. At startup and after an operating-
+mode change, the instrument uses the saved correction for the active receiver mode.
+A successful setter saves and immediately applies its value. If saving fails before
+the update commits, the old saved and active values remain in effect.
+DIAGNOSTIC mode uses the SPLIT correction. Saving a correction for an inactive mode
+does not change the correction currently in use; it takes effect when that mode is
+selected. The `gain_fix_split` and `gain_fix_combined` endpoints target their named modes.
 
 | Method | Path | Effect |
 |---|---|---|
-| `GET` | `/api/v1/adc_zero` | Read active runtime offset. |
-| `POST` / `PUT` | `/api/v1/adc_zero` | Set runtime offset; integer -1000..1000 ADC counts. |
-| `GET` | `/api/v1/gain_fix` | Read active runtime correction. |
-| `POST` / `PUT` | `/api/v1/gain_fix` | Set runtime correction; finite -10..10 dB. |
+| `GET` | `/api/v1/adc_zero` | Read saved ADC offset. |
+| `POST` / `PUT` | `/api/v1/adc_zero` | Save and apply offset; integer -1000..1000 ADC counts. |
+| `GET` / `POST` / `PUT` | `/api/v1/gain_fix_split` | Read, save, or apply the SPLIT-mode correction. |
+| `GET` / `POST` / `PUT` | `/api/v1/gain_fix_combined` | Read, save, or apply the COMBINED-mode correction. |
 | `GET` | `/api/v1/calibration` | Export saved defaults as raw JSON. |
-| `POST` / `PUT` | `/api/v1/calibration` | Replace both saved defaults and both active values. |
+| `POST` / `PUT` | `/api/v1/calibration` | Replace saved defaults and apply all three values. |
 
-Runtime setters use the usual `{"value":number}` request and wrapped response.
+The terminal text commands `ADC ZERO`, `CALIBRATION GAIN FIX SPLIT`, and
+`CALIBRATION GAIN FIX COMBINED` set or query those explicit calibration values.
+
+Scalar endpoints use the usual `{"value":number}` request and wrapped response.
 The calibration endpoint accepts and returns raw JSON without a `status`/`data`
-envelope. Its schema requires exactly these fields:
+envelope. The current calibration object uses integer `schema_version` 1 and
+has exactly these four fields:
 
 ```json
-{"schema_version":1,"gain_fix":0.0,"adc_zero":0}
+{"schema_version":1,"gain_fix_split":0.0,"gain_fix_combined":0.0,"adc_zero":0}
 ```
 
-`schema_version` must be integer 1. `gain_fix` must be finite and within
--10..10 dB; `adc_zero` must be an integer within -1000..1000 ADC counts. Missing,
-duplicate, unknown, or incorrectly typed fields are invalid. The limit is 1024
-UTF-8 bytes. Invalid objects return HTTP 400; a storage error returns HTTP 500.
-For firmware builds with the method update, POST and PUT are equivalent for a
-full import. Use POST as the primary method in new clients. Earlier firmware
-builds may require PUT.
+Both gain values must be finite and within -10..10 dB; `adc_zero` must be an
+integer within -1000..1000 ADC counts. Missing, duplicate, unknown, or incorrectly
+typed fields are invalid. The limit is 1024 UTF-8 bytes. The legacy schema
+version 1 object with the single `gain_fix` field remains accepted and initializes
+both mode-specific corrections. Exports use the four-field schema version 1 shape.
+Invalid objects return
+HTTP 400; a storage error returns HTTP 500. POST and PUT are equivalent for a full
+import.
 
-**Calibration warning:** Calibration values supplied with each device are specific to that instrument.
-Incorrect values reduce measurement accuracy. Before changing calibration, export
-and keep the saved JSON from this same device. Use only measured or authorized
-values for this device; do not import example values or another device's values.
-Individual setters affect active readings until the instrument restarts but do
-not change saved defaults. A full JSON import replaces both saved defaults and both
-active values immediately. The saved calibration remains after restart and normal
-firmware updates.
+**Calibration warning:** Calibration values supplied with each device are specific to that instrument. Incorrect values reduce measurement accuracy. Before changing calibration, export and keep the saved JSON from this same device. Use only measured or authorized values for this device; do not import example values or another device's values. A full JSON import replaces all saved defaults and applies them immediately. Saved calibration remains after restart and normal firmware updates.
+There is no automatic factory calibration restore; restore values by importing the
+backup made for this instrument.
 
-Set individual runtime values:
+Set or read explicit mode corrections:
 
 ```bash
 curl --fail-with-body -X POST -H 'Content-Type: application/json' \
-  -d '{"value":120}' 'http://192.168.200.18/api/v1/adc_zero'
+  -d '{"value":1.5}' 'http://192.168.200.18/api/v1/gain_fix_split'
 curl --fail-with-body -X POST -H 'Content-Type: application/json' \
-  -d '{"value":1.5}' 'http://192.168.200.18/api/v1/gain_fix'
+  -d '{"value":2.0}' 'http://192.168.200.18/api/v1/gain_fix_combined'
+curl --fail-with-body 'http://192.168.200.18/api/v1/gain_fix_split'
+curl --fail-with-body 'http://192.168.200.18/api/v1/gain_fix_combined'
 ```
 
-Export saved defaults, or explicitly import a replacement file:
+Export saved defaults or import a replacement file:
 
 ```bash
 curl --fail-with-body 'http://192.168.200.18/api/v1/calibration' --output calibration.json
@@ -283,53 +290,14 @@ curl --fail-with-body -X POST -H 'Content-Type: application/json' \
   --data-binary @calibration.json 'http://192.168.200.18/api/v1/calibration'
 ```
 
-Legacy text commands `ADC ZERO` and `TVG ZERO` also affect runtime only. A timeout
-leaves an import outcome unknown; read the saved defaults before retrying.
+**Hardware check:** Export a backup from the same instrument. Set distinct,
+in-range SPLIT and COMBINED corrections and an ADC offset; switch modes and verify
+each active correction, then cold-restart and verify all three saved values.
+Restore the exact backup afterward.
 
 Use [the REST calibration example](REST_API_Python/calibration.py) for export,
-runtime changes, and import. Its `defaults` subcommand performs a read-only
-export; `set` and `import` explicitly write to the device.
-
-### Calibration workflows
-
-**Temporary tuning.** Use the individual endpoints to change runtime values. The
-values `120` and `1.5` below are syntax examples only.
-These changes do not update the saved JSON. Read them back from the individual endpoints;
-`GET /api/v1/calibration` continues to return the saved defaults. The values revert
-to those defaults at the next restart.
-
-```bash
-curl --fail-with-body -X POST -H 'Content-Type: application/json' \
-  -d '{"value":120}' 'http://192.168.200.18/api/v1/adc_zero'
-curl --fail-with-body -X POST -H 'Content-Type: application/json' \
-  -d '{"value":1.5}' 'http://192.168.200.18/api/v1/gain_fix'
-curl --fail-with-body 'http://192.168.200.18/api/v1/adc_zero'
-curl --fail-with-body 'http://192.168.200.18/api/v1/calibration'
-```
-
-**Save a new calibration.** Export this instrument's saved values and keep the
-backup. Copy it to a working file. Edit one field using the value calibrated for
-this instrument, retain the other field and `schema_version`, then import the whole
-object. The import saves it as the new per-device default and applies both values
-immediately. Restore the backup by importing it if you need to roll back.
-
-```bash
-curl --fail-with-body 'http://192.168.200.18/api/v1/calibration' --output calibration-backup.json
-cp calibration-backup.json calibration-working.json
-# Edit calibration-working.json with this instrument's calibrated values.
-curl --fail-with-body -X POST -H 'Content-Type: application/json' \
-  --data-binary @calibration-working.json 'http://192.168.200.18/api/v1/calibration'
-# Roll back: import the saved backup.
-curl --fail-with-body -X POST -H 'Content-Type: application/json' \
-  --data-binary @calibration-backup.json 'http://192.168.200.18/api/v1/calibration'
-```
-
-| Event | Result |
-|---|---|
-| Individual setter | Changes runtime only; saved defaults stay unchanged. |
-| Restart or power cycle | Loads the last saved calibration. |
-| Normal firmware update | Preserves the saved calibration; it loads at the next startup. |
-| Full calibration import | Replaces saved defaults and applies both values at once. |
+reads, persistent setters, and import. Its `defaults` action is read-only; `set`
+and `import` explicitly write to the device.
 
 ## Examples with curl
 
